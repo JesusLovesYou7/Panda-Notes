@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>PANDA NOTES — Dark Mode</title>
+<style>
+  :root{
+    --g1:#102218; /* deep forest green */
+    --g2:#1d3d28; /* medium jungle green */
+    --g3:#2f5a3b; /* moss green */
+    --accent:#5fb96a; /* bright leaf green accent */
+    --maxw:820px;
+  }
+
+  html,body{
+    height:100%;
+    margin:0;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+    background-color:var(--g1);
+    color:#e8f5e9;
+  }
+
+  body{
+    background: linear-gradient(150deg,var(--g1), var(--g2), var(--g3));
+    background-size: 300% 300%;
+    min-height:100%;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+
+  .bg-art {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.08; /* subtle background */
+  }
+
+  .wrap{max-width:var(--maxw);margin:28px auto;padding:20px;box-sizing:border-box;position:relative;z-index:10;}
+  .title-big{font-size:46px;font-weight:900;text-align:center;color:#b6f5c5;margin-bottom:18px;letter-spacing:1px}
+
+  .controls{display:flex;gap:10px;align-items:center;justify-content:center;margin-bottom:14px}
+  .btn{
+    background:var(--accent);
+    color:white;
+    border:0;
+    padding:10px 14px;
+    border-radius:10px;
+    cursor:pointer;
+    font-weight:700;
+    box-shadow:0 10px 24px rgba(79,159,85,0.25);
+  }
+  .ghost{
+    background:transparent;
+    border:1px solid rgba(255,255,255,0.2);
+    color:#e8f5e9;
+  }
+  .select,input.search{
+    padding:8px 10px;
+    border-radius:10px;
+    border:0;
+    background:rgba(255,255,255,0.08);
+    color:#e8f5e9;
+    outline:none;
+  }
+  .search{width:220px}
+
+  .list{display:flex;flex-direction:column-reverse;gap:12px;padding:6px}
+  .note-card{
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.15);
+    border-radius:14px;
+    padding:18px;
+    box-shadow:0 8px 18px rgba(0,0,0,0.4);
+    cursor:pointer;
+    transition:transform .14s ease, box-shadow .14s ease;
+    position:relative;
+    overflow:hidden;
+  }
+  .note-card:hover{transform:translateY(-6px);box-shadow:0 20px 40px rgba(0,0,0,0.5)}
+  .note-title{font-size:20px;font-weight:800;color:#b6f5c5;margin:0 0 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .note-meta{font-size:12px;color:#a0d7a5;opacity:0.95}
+  .pin{position:absolute;right:12px;top:12px;font-size:18px}
+
+  .fab{
+    position:fixed;right:26px;bottom:26px;width:68px;height:68px;border-radius:50%;
+    background:var(--accent);color:white;display:flex;align-items:center;justify-content:center;font-size:36px;
+    border:6px solid rgba(255,255,255,0.08);cursor:pointer;box-shadow:0 26px 50px rgba(79,159,85,0.25);z-index:20;
+  }
+  .fab:hover{transform:translateY(-6px);transition:transform .18s}
+
+  /* === MODAL FIXES === */
+  .overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.85);
+    backdrop-filter:blur(6px);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+    z-index:9999;
+  }
+
+  .modal{
+    width:100%;max-width:760px;
+    background:rgba(30,45,35,0.95);
+    border-radius:12px;
+    padding:14px;
+    box-shadow:0 30px 80px rgba(0,0,0,0.8);
+    color:#e8f5e9;
+  }
+
+  .modal.note-view {
+    background:#1a2b1f;
+    border:1px solid rgba(255,255,255,0.1);
+  }
+
+  .row{display:flex;gap:8px;align-items:center}
+  .title-input{flex:1;padding:10px;border-radius:8px;border:1px solid #4f7054;background:#233d2a;color:#e8f5e9;outline:none;font-size:18px}
+  .toolbar{display:flex;gap:8px;margin:10px 0}
+  .tool{padding:8px 10px;border-radius:8px;border:1px solid #4f7054;background:#2b4d35;color:#e8f5e9;cursor:pointer}
+  .editor{min-height:220px;border-radius:10px;padding:12px;border:1px dashed rgba(255,255,255,0.1);background:#203623;color:#e8f5e9;overflow:auto}
+  .editor:focus{outline:2px solid rgba(95,185,106,0.4)}
+
+  .note-view{padding:14px;border-radius:12px;color:#e8f5e9}
+  .note-content{margin-top:10px;line-height:1.6}
+  .note-actions{display:flex;gap:10px;margin-top:14px;justify-content:center}
+
+  .meta-small{font-size:12px;color:rgba(255,255,255,0.5);text-align:center;margin-top:12px}
+
+  @media(max-width:560px){
+    .title-big{font-size:32px}
+    .search{width:140px}
+    .fab{right:18px;bottom:18px;width:56px;height:56px}
+  }
+</style>
+</head>
+<body>
+
+<!-- Background Art -->
+<svg class="bg-art" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
+  <g transform="translate(40,20)" fill="#4f9f55" opacity="0.15">
+    <rect x="10" y="0" width="12" height="300" rx="6"/>
+    <rect x="-6" y="50" width="12" height="250" rx="6"/>
+    <rect x="28" y="30" width="12" height="270" rx="6"/>
+  </g>
+</svg>
+
+<div class="wrap" id="wrap">
+  <div class="title-big">🐼 PANDA NOTES</div>
+
+  <div class="controls" role="region" aria-label="Controls">
+    <input id="searchBox" class="search" placeholder="Search titles..." aria-label="Search notes by title" />
+    <select id="sortSel" class="select" aria-label="Sort notes">
+      <option value="newest">Newest ↓</option>
+      <option value="oldest">Oldest ↑</option>
+    </select>
+    <button id="clearBtn" class="btn ghost" title="Clear all notes">Clear</button>
+  </div>
+
+  <div id="notesList" class="list" aria-live="polite"></div>
+  <div id="emptyMsg" style="text-align:center;color:#a0d7a5;margin-top:18px">No notes yet — tap +</div>
+
+  <div class="meta-small">Offline • Dark Mode • Click a title to open</div>
+</div>
+
+<button class="fab" id="fab" aria-label="Add note">+</button>
+
+<!-- Editor Modal -->
+<div id="modal" class="overlay" style="display:none" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="Note editor">
+    <div class="row" style="margin-bottom:10px">
+      <input id="noteTitle" class="title-input" placeholder="Note title..." aria-label="Note title" />
+      <select id="fontSel" class="select" style="width:140px">
+        <option value="system">System</option>
+        <option value="serif">Serif</option>
+        <option value="mono">Monospace</option>
+        <option value="cursive">Cursive</option>
+      </select>
+    </div>
+
+    <div class="toolbar" role="toolbar" aria-label="Formatting">
+      <button class="tool" data-cmd="bold" title="Bold"><b>B</b></button>
+      <button class="tool" data-cmd="italic" title="Italic"><i>I</i></button>
+      <button class="tool" data-cmd="underline" title="Underline">U</button>
+      <button class="tool" data-cmd="hilite" title="Highlight">✱</button>
+      <button class="tool" data-cmd="strike" title="Strike">S</button>
+    </div>
+
+    <div id="editor" class="editor" contenteditable="true" spellcheck="true" aria-label="Note content"></div>
+
+    <div style="text-align:center;margin-top:12px">
+      <button id="cancelBtn" class="btn ghost" style="margin-right:8px">Cancel</button>
+      <button id="saveBtn" class="btn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- View Modal -->
+<div id="viewModal" class="overlay" style="display:none" aria-hidden="true">
+  <div class="modal note-view" role="document" aria-label="Note view">
+    <div id="viewInner"></div>
+    <div class="note-actions">
+      <button id="editBtn" class="btn">Edit</button>
+      <button id="delBtn" class="btn" style="background:#d33">Delete</button>
+      <button id="pinBtn" class="btn" style="background:#f59e0b">Pin</button>
+      <button id="closeView" class="btn ghost">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const KEY = 'panda-notes-v1';
+  let notes = JSON.parse(localStorage.getItem(KEY) || '[]');
+  let editingId = null;
+  let viewId = null;
+
+  const notesList = document.getElementById('notesList');
+  const emptyMsg = document.getElementById('emptyMsg');
+  const fab = document.getElementById('fab');
+  const modal = document.getElementById('modal');
+  const editor = document.getElementById('editor');
+  const noteTitle = document.getElementById('noteTitle');
+  const fontSel = document.getElementById('fontSel');
+  const saveBtn = document.getElementById('saveBtn');
+  const cancelBtn = document.getElementById('cancelBtn');
+  const searchBox = document.getElementById('searchBox');
+  const sortSel = document.getElementById('sortSel');
+  const clearBtn = document.getElementById('clearBtn');
+
+  const viewModal = document.getElementById('viewModal');
+  const viewInner = document.getElementById('viewInner');
+  const editBtn = document.getElementById('editBtn');
+  const delBtn = document.getElementById('delBtn');
+  const pinBtn = document.getElementById('pinBtn');
+  const closeView = document.getElementById('closeView');
+
+  function disableScroll(){ document.body.style.overflow='hidden'; }
+  function enableScroll(){ document.body.style.overflow=''; }
+
+  function saveAll(){ localStorage.setItem(KEY, JSON.stringify(notes)); }
+  function nowISO(){ return new Date().toISOString(); }
+  function fmt(iso){ return new Date(iso).toLocaleString(); }
+  function fontCss(key){
+    switch(key){
+      case 'serif': return 'Georgia, serif';
+      case 'mono': return 'Menlo, Monaco, monospace';
+      case 'cursive': return '"Brush Script MT", "Comic Sans MS", cursive';
+      default: return 'system-ui, -apple-system, "Segoe UI", Roboto, Arial';
+    }
+  }
+
+  function renderList(){
+    const q = (searchBox.value || '').toLowerCase().trim();
+    const sort = sortSel.value || 'newest';
+
+    let arr = notes.slice();
+    arr = arr.filter(n => (n.title||'').toLowerCase().includes(q));
+    arr.sort((a,b)=>{
+      if(sort === 'newest') return new Date(b.updatedAt) - new Date(a.updatedAt);
+      return new Date(a.updatedAt) - new Date(b.updatedAt);
+    });
+    arr = arr.filter(x=>x.pinned).concat(arr.filter(x=>!x.pinned));
+
+    notesList.innerHTML = '';
+    emptyMsg.style.display = arr.length === 0 ? 'block' : 'none';
+    arr.forEach(n=>{
+      const card = document.createElement('div');
+      card.className = 'note-card';
+      const pinMark = n.pinned ? '📌' : '📍';
+      card.innerHTML = `
+        <div class="pin">${pinMark}</div>
+        <div class="note-title">${escapeHtml(n.title || 'Untitled')}</div>
+        <div class="note-meta">${fmt(n.updatedAt)}</div>
+      `;
+      card.addEventListener('click', ()=> openView(n.id));
+      notesList.appendChild(card);
+    });
+  }
+
+  function openEditor(id=null){
+    editingId = id;
+    if(id){
+      const n = notes.find(x=>x.id === id);
+      if(!n) return;
+      noteTitle.value = n.title || '';
+      editor.innerHTML = n.content || '';
+      fontSel.value = n.font || 'system';
+    } else {
+      noteTitle.value = '';
+      editor.innerHTML = '';
+      fontSel.value = 'system';
+    }
+    applyFont();
+    modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden','false');
+    disableScroll();
+    setTimeout(()=> editor.focus(),80);
+  }
+
+  function closeEditor(){
+    modal.style.display = 'none';
+    modal.setAttribute('aria-hidden','true');
+    enableScroll();
+    editingId = null;
+  }
+
+  function saveNote(){
+    const t = (noteTitle.value || 'Untitled').trim();
+    const c = editor.innerHTML;
+    const f = fontSel.value || 'system';
+    if(editingId){
+      const n = notes.find(x=>x.id === editingId);
+      if(!n) return;
+      n.title = t; n.content = c; n.font = f; n.updatedAt = nowISO();
+    } else {
+      notes.push({ id: Date.now(), title: t, content: c, font: f, pinned: false, updatedAt: nowISO() });
+    }
+    saveAll();
+    closeEditor();
+    renderList();
+  }
+
+  function openView(id){
+    const n = notes.find(x=>x.id===id); if(!n) return;
+    viewId = id;
+    disableScroll();
+    viewInner.innerHTML = `
+      <h2 style="font-size:28px;color:#b6f5c5;margin:0 0 8px">${escapeHtml(n.title)}</h2>
+      <div class="note-content" style="font-family:${fontCss(n.font)}">${n.content || '<i>(no content)</i>'}</div>
+      <div style="text-align:center;margin-top:8px;color:#a0d7a5;font-size:12px">Updated: ${fmt(n.updatedAt)}</div>
+    `;
+    viewModal.style.display = 'flex';
+    viewModal.setAttribute('aria-hidden','false');
+    pinBtn.textContent = n.pinned ? 'Unpin' : 'Pin';
+  }
+
+  function closeViewModal(){
+    viewModal.style.display = 'none';
+    viewModal.setAttribute('aria-hidden','true');
+    enableScroll();
+    viewId = null;
+  }
+
+  function editCurrent(){ if(viewId) { closeViewModal(); openEditor(viewId); } }
+  function deleteCurrent(){ if(!viewId) return; if(!confirm('Delete this note?')) return; notes = notes.filter(x=>x.id!==viewId); saveAll(); closeViewModal(); renderList(); }
+  function togglePinCurrent(){ if(!viewId) return; const n = notes.find(x=>x.id===viewId); if(!n) return; n.pinned = !n.pinned; saveAll(); openView(viewId); renderList(); }
+
+  function setupToolbar(){
+    document.querySelectorAll('.tool').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const cmd = btn.getAttribute('data-cmd');
+        if(cmd === 'hilite'){
+          document.execCommand('backColor', false, '#fff59a');
+        } else if(cmd === 'strike'){
+          document.execCommand('strikeThrough', false, null);
+        } else {
+          document.execCommand(cmd, false, null);
+        }
+        editor.focus();
+      });
+    });
+  }
+
+  function applyFont(){
+    editor.style.fontFamily = fontCss(fontSel.value);
+    noteTitle.style.fontFamily = fontCss(fontSel.value);
+  }
+
+  function escapeHtml(str){
+    if(!str) return '';
+    return str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+  }
+
+  fab.addEventListener('click', ()=> openEditor(null));
+  saveBtn.addEventListener('click', saveNote);
+  cancelBtn.addEventListener('click', closeEditor);
+  searchBox.addEventListener('input', renderList);
+  sortSel.addEventListener('change', renderList);
+  clearBtn.addEventListener('click', ()=> {
+    if(confirm('Delete all notes?')){
+      notes = [];
+      saveAll();
+      renderList();
+    }
+  });
+
+  editBtn.addEventListener('click', editCurrent);
+  delBtn.addEventListener('click', deleteCurrent);
+  pinBtn.addEventListener('click', togglePinCurrent);
+  closeView.addEventListener('click', closeViewModal);
+
+  fontSel.addEventListener('change', applyFont);
+  setupToolbar();
+  renderList();
+})();
+</script>
+
+</body>
+</html>
